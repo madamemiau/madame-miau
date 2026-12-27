@@ -1,4 +1,4 @@
-"""Publish the post that is due. Commands: check | publish | refresh FILE
+"""Publish the post that is due. Commands: check | publish
 
 Instagram itself is the record of what was published, so running twice is safe.
 """
@@ -8,8 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
-HOST = "https://graph.instagram.com"
-API = f"{HOST}/v27.0"
+API = "https://graph.facebook.com/v27.0"  # Instagram API with Unified Login
 ACCOUNT = "madamemiau.vidente"
 GRACE_DAYS = 1  # a missed post can still go out the next day
 
@@ -39,10 +38,19 @@ def due(posts, today, published):
 
 
 def account():
-    me = call(f"{API}/me?fields=user_id,username")
-    if me["username"] != ACCOUNT:
-        raise SystemExit(f"Wrong account: {me['username']}")
-    return me["user_id"]
+    found = call(f"{API}/me/assigned_instagram_accounts?fields=id,username")["data"]
+    for a in found:
+        if a["username"] == ACCOUNT:
+            return a["id"]
+    raise SystemExit(f"@{ACCOUNT} is not connected to this token ({len(found)} other accounts found)")
+
+
+def expiry():
+    q = urllib.parse.urlencode({"input_token": os.environ["IG_TOKEN"]})
+    end = call(f"{API}/debug_token?{q}")["data"].get("expires_at")
+    if end is None:
+        return "unknown"
+    return "never" if end == 0 else f"{date.fromtimestamp(end)}"
 
 
 def publish():
@@ -70,21 +78,16 @@ def publish():
     print(f"Published post {post['id']}")
 
 
-def refresh(out):
-    q = urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": os.environ["IG_TOKEN"]})
-    new = call(f"{HOST}/refresh_access_token?{q}")
-    Path(out).write_text(new["access_token"])
-    print(f"Token valid for {new['expires_in'] // 86400} days")
-
-
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "check":
         account()
         print(f"Connected to @{ACCOUNT}")
+        try:
+            print(f"Token expires: {expiry()}")
+        except SystemExit as e:
+            print(f"Token expiry could not be read: {e}")
     elif cmd == "publish":
         publish()
-    elif cmd == "refresh":
-        refresh(sys.argv[2])
     else:
         raise SystemExit(__doc__)
