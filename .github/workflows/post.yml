@@ -1,0 +1,34 @@
+name: Post
+on:
+  schedule:            # UTC; 19:07 and a retry at 20:37 in Brasilia
+    - cron: "7 22 * * *"
+    - cron: "37 23 * * *"
+  workflow_dispatch:   # the manual button only checks the connection by default
+    inputs:
+      command:
+        type: choice
+        options: [check, publish]
+        default: check
+permissions:
+  contents: write
+concurrency:
+  group: post
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 publish.py "$COMMAND"
+        env:
+          COMMAND: ${{ inputs.command || 'publish' }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+      - name: Save the log
+        run: |
+          [ -f published.log ] || exit 0
+          git add published.log
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Log published post"
+          git push

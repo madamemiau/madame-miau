@@ -1,0 +1,20 @@
+name: Refresh token
+on:
+  schedule:
+    - cron: "17 12 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 publish.py refresh "$RUNNER_TEMP/token"
+          gh secret set IG_TOKEN --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/token"
+          rm "$RUNNER_TEMP/token"
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
