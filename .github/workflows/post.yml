@@ -1,8 +1,9 @@
 name: Post
 on:
-  schedule:            # UTC; 19:07 and a retry at 20:37 in Brasilia
-    - cron: "7 22 * * *"
-    - cron: "37 23 * * *"
+  # PAUSED on 2026-12-29 after account blocks. Uncomment to resume.
+  # schedule:            # UTC; 19:07 and a retry at 20:37 in Brasilia
+  #   - cron: "7 22 * * *"
+  #   - cron: "37 23 * * *"
   workflow_dispatch:   # the manual button only checks the connection by default
     inputs:
       command:
